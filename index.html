@@ -241,6 +241,10 @@ function aErr(m){AU.err=m;showAU();if(X)X.txt=1;if(R){R.tr=1;if(R.cur)R.cur.seen
 function showAU(){const e=$("#au");if(!e)return;e.innerHTML=AU.err?`<div class="c bad" style="position:fixed;z-index:30;left:8px;right:8px;max-width:620px;margin:auto;top:calc(env(safe-area-inset-top,0px) + 8px)"><b>Audio not played.</b> ${AU.err}<br><button onclick="retryAU()">Retry</button><button onclick="AU.err='';showAU()">Dismiss</button></div>`:""}
 // ---- Recorded clips (embedded in this file by the build step; played with Web Audio, no network)
 const CLIPS={};/*CLIPS_DATA*/
+function auUnlock(){try{if(navigator.audioSession&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback"}catch(e){}
+try{AP.cx=AP.cx||new(window.AudioContext||window.webkitAudioContext)();if(AP.cx.state!=="running")AP.cx.resume();const b=AP.cx.createBuffer(1,1,22050),s=AP.cx.createBufferSource();s.buffer=b;s.connect(AP.cx.destination);s.start(0)}catch(e){}}
+["touchend","pointerup","click","keydown"].forEach(ev=>document.addEventListener(ev,auUnlock,{capture:true,passive:true}));
+
 try{Object.assign(I18N.es,{"Included in your plan. Coming soon.": "Incluido en tu plan. Próximamente.", "You’ve finished every level.": "Has terminado todos los niveles.", "Pass each level’s checkpoint conversation to move up, or take a placement test to skip ahead.": "Supera la conversación de control de cada nivel para avanzar, o haz una prueba de nivel para saltar niveles.", "Mastered uses only sentences you know. Stretch adds a little new language.": "Dominado usa solo frases que ya sabes. Ampliación añade un poco de lenguaje nuevo.", "To unlock Level #, pass the checkpoint conversation.": "Para desbloquear el nivel #, supera la conversación de control.", "Your voice isn’t recorded or saved.": "Tu voz no se graba ni se guarda.", "Menus and translations use this language.": "Los menús y las traducciones usan este idioma.", "· levels #–#": "· niveles #–#"})}catch(e){}
 
 // ---- Italian pronunciation respelling (approximate). Style follows the menu language: English-style or Spanish-style.
@@ -349,9 +353,9 @@ const gnd=()=>AU.g||S.chr||"f";
 const AP={n:Object.keys(CLIPS).length},slug=t=>nz(t).replace(/ /g,"-");
 const b64buf=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
 async function pplay(t,slow,lg,g){if(lg!=="en"&&PK.st[CUR+"-"+g])await PK.st[CUR+"-"+g];const b0=(lg==="en"?"en":CUR)+":",s0=slug(t),b=[b0+g+":"+s0,b0+s0].find(x=>CLIPS[x]||CLIPS[x+".slow"]),k=b?(slow&&CLIPS[b+".slow"]?b+".slow":CLIPS[b]?b:null):null;if(!k)return false;const rate=slow&&k===b?.75:1;
-try{AP.cx=AP.cx||new(window.AudioContext||window.webkitAudioContext)();if(AP.cx.state==="suspended")await AP.cx.resume();const d=await AP.cx.decodeAudioData(clipBuf(CLIPS[k]));try{AP.src&&AP.src.stop()}catch(e){}const s=AP.cx.createBufferSource();s.buffer=rate===1?d:stretch(AP.cx,d,rate);s.connect(AP.cx.destination);s.start();AP.src=s;AU.last="Recorded clip";return true}catch(e){return false}}
+try{AP.cx=AP.cx||new(window.AudioContext||window.webkitAudioContext)();if(AP.cx.state==="suspended")await Promise.race([AP.cx.resume(),new Promise(r=>setTimeout(r,400))]);if(AP.cx.state!=="running")return false;const d=await AP.cx.decodeAudioData(clipBuf(CLIPS[k]));try{AP.src&&AP.src.stop()}catch(e){}const s=AP.cx.createBufferSource();s.buffer=rate===1?d:stretch(AP.cx,d,rate);s.connect(AP.cx.destination);s.start();AP.src=s;AU.last="Recorded clip";return true}catch(e){return false}}
 // ONE shared playback path. lg="en" reads English with an English voice; default = current course language. Never falls back to another language's voice.
-function speak(t,slow,lg){if(!t)return true;const g=gnd();ensurePacks();if(lg==="en"||!(PK.man&&PK.man[CUR+"-"+g]))return tts(t,slow,lg,g);pplay(t,slow,lg,g).then(ok=>{if(!ok)tts(t,slow,lg,g)});return true}
+function speak(t,slow,lg){if(!t)return true;const g=gnd();auUnlock();ensurePacks();if(lg==="en"||!(PK.man&&PK.man[CUR+"-"+g]))return tts(t,slow,lg,g);pplay(t,slow,lg,g).then(ok=>{if(!ok)tts(t,slow,lg,g)});return true}
 function tts(t,slow,lg,g){const en=lg==="en",tag=en?(DATA[CUR].glt||"en-US"):DATA[CUR].tts,nm=en?(DATA[CUR].gl||"English"):DATA[CUR].name;
 if(!TTS)return aErr("Speech audio isn’t supported in this browser. The text is shown instead (this won’t count as listening).");
 readV();const v=pickVoice(tag,en?null:g);
